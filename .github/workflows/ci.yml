@@ -49,3 +49,24 @@ jobs:
             -t "${IMAGE}:${TAG}" \
             .
           docker push "${IMAGE}:${TAG}"
+
+  deploy:
+    needs: image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deploy
+        run: |
+          OWNER="${GITHUB_REPOSITORY_OWNER,,}"
+          curl -fsS -X POST \
+            "${{ secrets.RENDER_DEPLOY_HOOK }}&imgURL=ghcr.io%2F${OWNER}%2Fexcuses-as-a-service%3Asha-${GITHUB_SHA:0:7}"
+      - name: Wait for /version
+        run: |
+          for i in $(seq 1 18); do
+            BODY="$(curl -fsS "${{ vars.APP_URL }}/version" || true)"
+            echo "essai $i : $BODY"
+            if echo "$BODY" | grep -q "${GITHUB_SHA:0:7}"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
